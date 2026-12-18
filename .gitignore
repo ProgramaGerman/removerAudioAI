@@ -4,10 +4,10 @@ __pycache__/
 build/
 dist/
 wheels/
-*.egg-info
+*.egg-info/
 
 # Virtual environments
-.venv
+.venv/
 
 # IDE
 .vscode/
@@ -17,17 +17,39 @@ wheels/
 .DS_Store
 Thumbs.db
 
-# Tests and audio files
+# Secrets and environment (nunca versionar)
+.env
+.env.*
+!.env.example
+!frontend/.env.example
+
+# Modelos IA y archivos de entrada
+models/
+input/*
+*.onnx
+*.ckpt
+*.th
+
+# Trabajos temporales en disco
+remover_jobs/
+tmp/
+
+# Frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env*.local
+
+# Tests y artefactos de audio
 tests/
 assets/
 *.wav
 *.mp3
 *.mp4
+*.flac
+*.ogg
+*.m4a
 
-# Documentation
+# Documentación de trabajo
 DIAGRAM.md
 LOG.md
-
-# Images
-image.png
-"image copy.png"

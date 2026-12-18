@@ -1,0 +1,15 @@
+frontend/
+.git/
+.gitignore
+.env
+.env.*
+__pycache__/
+*.py[oc]
+.venv/
+input/
+models/
+tests/
+assets/
+.vscode/
+.idea/
+*.md
