@@ -269,25 +269,12 @@ async def process_job(job_id: str, job_dir: Path, output_format: str) -> None:
             logger.exception("Error procesando el job %s", job_id)
             entry = jobs.get(job_id)
             if entry is not None:
-                trace = exc.__traceback__
-                location = ""
-                while trace is not None:
-                    location = (
-                        f" en {trace.tb_frame.f_code.co_filename}:{trace.tb_lineno}"
-                    )
-                    trace = trace.tb_next
-                parts = []
-                cause: BaseException | None = exc
-                for _ in range(4):
-                    if cause is None:
-                        break
-                    parts.append(f"{type(cause).__name__}: {cause}")
-                    cause = cause.__cause__ or cause.__context__
-                remote_trace = str(getattr(exc, "traceback", "") or "").strip()
-                message = f"Error: {' | '.join(parts)}{location}"
-                if remote_trace:
-                    message += f" | traceback: {remote_trace[-1200:]}"
-                entry.update(status="failed", message=message, format=output_format)
+                detail = str(exc).strip()
+                entry.update(
+                    status="failed",
+                    message=f"Error: {type(exc).__name__}{f': {detail}' if detail else ''}",
+                    format=output_format,
+                )
             shutil.rmtree(job_dir, ignore_errors=True)
 
 
