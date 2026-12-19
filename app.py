@@ -25,6 +25,18 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logger = logging.getLogger("removeraudioai.gradio")
 
 
+try:
+    import spaces
+
+    @spaces.GPU
+    def _zero_gpu_marker() -> None:
+        """Exigido por el hardware ZeroGPU de HF; la separación corre en CPU."""
+        return None
+
+except ImportError:  # espacio en CPU o entorno local
+    pass
+
+
 def build_server() -> Server:
     """Crea el servidor de Gradio con las rutas de la API ya registradas."""
     server = Server()
