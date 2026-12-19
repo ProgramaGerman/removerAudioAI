@@ -15,18 +15,6 @@ import os
 # En un Space Gradio no hay carpeta /home/user/app garantizada.
 os.environ.setdefault("JOBS_DIR", "/tmp/remover_jobs")
 os.environ.setdefault("MODEL_DIR", "/tmp/removeraudioai_models")
-# El modelo corre con ONNX CPU; evitar que PyTorch toque CUDA dentro del
-# hardware ZeroGPU (su emulación falla si se inicializa CUDA fuera de @GPU).
-os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
-
-try:  # noqa: SIM105
-    import torch  # noqa: E402
-
-    torch.cuda.is_available = lambda: False  # type: ignore[assignment]
-    torch.cuda.device_count = lambda: 0  # type: ignore[assignment]
-except ImportError:
-    pass
-
 import web_api  # noqa: E402
 from download_model import main as predownload_model  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
