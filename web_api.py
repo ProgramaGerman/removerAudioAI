@@ -283,11 +283,11 @@ async def process_job(job_id: str, job_dir: Path, output_format: str) -> None:
                         break
                     parts.append(f"{type(cause).__name__}: {cause}")
                     cause = cause.__cause__ or cause.__context__
-                entry.update(
-                    status="failed",
-                    message=f"Error: {' | '.join(parts)}{location}",
-                    format=output_format,
-                )
+                remote_trace = str(getattr(exc, "traceback", "") or "").strip()
+                message = f"Error: {' | '.join(parts)}{location}"
+                if remote_trace:
+                    message += f" | traceback: {remote_trace[-1200:]}"
+                entry.update(status="failed", message=message, format=output_format)
             shutil.rmtree(job_dir, ignore_errors=True)
 
 
