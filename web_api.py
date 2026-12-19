@@ -269,7 +269,18 @@ async def process_job(job_id: str, job_dir: Path, output_format: str) -> None:
             logger.exception("Error procesando el job %s", job_id)
             entry = jobs.get(job_id)
             if entry is not None:
-                entry.update(status="failed", message=f"Error: {exc}", format=output_format)
+                trace = exc.__traceback__
+                location = ""
+                while trace is not None:
+                    location = (
+                        f" en {trace.tb_frame.f_code.co_filename}:{trace.tb_lineno}"
+                    )
+                    trace = trace.tb_next
+                entry.update(
+                    status="failed",
+                    message=f"Error: {type(exc).__name__}: {exc}{location}",
+                    format=output_format,
+                )
             shutil.rmtree(job_dir, ignore_errors=True)
 
 
