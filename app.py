@@ -41,8 +41,16 @@ try:
 
     @spaces.GPU
     def _zero_gpu_marker() -> None:
-        """Exigido por el hardware ZeroGPU de HF; la separación corre en CPU."""
+        """Exigido por el hardware ZeroGPU de HF al arrancar el Space."""
         return None
+
+    @spaces.GPU
+    def _separate_with_zero_gpu(wav_path, job_dir, output_format):
+        """Ejecuta la separación dentro del contexto GPU de ZeroGPU."""
+        return web_api.separate_audio(wav_path, job_dir, output_format)
+
+    # process_job() resuelve esta función desde el módulo en tiempo de ejecución.
+    web_api.separate_audio = _separate_with_zero_gpu
 
 except ImportError:  # espacio en CPU o entorno local
     pass
