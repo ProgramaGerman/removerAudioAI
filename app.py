@@ -32,10 +32,12 @@ try:
         """Exigido por el hardware ZeroGPU de HF al arrancar el Space."""
         return None
 
+    _original_separate = web_api.separate_audio
+
     @spaces.GPU
     def _separate_with_zero_gpu(wav_path, job_dir, output_format):
         """Ejecuta la separación dentro del contexto GPU de ZeroGPU."""
-        return web_api.separate_audio(wav_path, job_dir, output_format)
+        return _original_separate(wav_path, job_dir, output_format)
 
     # process_job() resuelve esta función desde el módulo en tiempo de ejecución.
     web_api.separate_audio = _separate_with_zero_gpu
