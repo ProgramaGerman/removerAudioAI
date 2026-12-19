@@ -101,10 +101,25 @@ async def lifespan(_: FastAPI):
 
 
 # --- Procesamiento de audio (siempre dentro de to_thread) ------------------
+def ffmpeg_binary() -> str:
+    """Localiza FFmpeg: PATH (Docker) o el binario de imageio-ffmpeg (Gradio)."""
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    try:
+        import imageio_ffmpeg
+
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(
+            "FFmpeg no está disponible. Instala ffmpeg o añade imageio-ffmpeg."
+        ) from exc
+
+
 def ffmpeg_convert(source: Path, target: Path, output_format: str) -> None:
     """Convierte cualquier audio/vídeo de entrada a WAV PCM estéreo 44.1 kHz."""
     command = [
-        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        ffmpeg_binary(), "-y", "-hide_banner", "-loglevel", "error",
         "-i", str(source), "-vn", "-ac", "2", "-ar", "44100",
         "-c:a", "pcm_s16le", str(target),
     ]
@@ -129,7 +144,7 @@ def ffmpeg_transcode(source: Path, target: Path, output_format: str) -> None:
         "m4a": ["-codec:a", "aac", "-b:a", "192k"],
     }
     command = [
-        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        ffmpeg_binary(), "-y", "-hide_banner", "-loglevel", "error",
         "-i", str(source), *codecs[fmt], str(target),
     ]
     result = subprocess.run(command, capture_output=True, check=False)

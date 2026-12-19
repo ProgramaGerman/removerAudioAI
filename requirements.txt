@@ -3,3 +3,5 @@ uvicorn[standard]>=0.20.0
 python-multipart>=0.0.6
 cachetools>=5.0.0
 audio-separator[cpu]
+gradio>=6.34.0
+imageio-ffmpeg>=0.6.0

@@ -3,7 +3,7 @@ title: removerAudioAI
 emoji: 🎧
 colorFrom: green
 colorTo: gray
-sdk: docker
+sdk: gradio
 app_port: 7860
 pinned: false
 ---
@@ -16,12 +16,12 @@ Separador de voces e instrumentales con IA, **gratuito y sin base de datos**. Su
 
 | Capa | Tecnología | Despliegue |
 | --- | --- | --- |
-| Backend + motor IA | FastAPI + Uvicorn (puerto `7860`), FFmpeg, `audio-separator[cpu]` con `UVR-MDX-NET-Inst_HQ_3.onnx`, `cachetools.TTLCache` | Hugging Face Spaces (Docker) |
+| Backend + motor IA | FastAPI (vía `gradio.Server` o Uvicorn, puerto `7860`), FFmpeg, `audio-separator[cpu]` con `UVR-MDX-NET-Inst_HQ_3.onnx`, `cachetools.TTLCache` | Hugging Face Spaces (SDK Gradio; Docker opcional) |
 | Frontend | Next.js (App Router, TypeScript) + Tailwind CSS + `lucide-react` | Vercel |
 
 - **Cero bases de datos**: el estado de los trabajos vive en `TTLCache` (RAM).
 - **Concurrencia**: `asyncio.Semaphore(1)` procesa un máximo de un archivo a la vez; FFmpeg y el modelo se ejecutan en `asyncio.to_thread(...)` para no bloquear las consultas de estado.
-- **Privacidad**: archivos temporales en `/tmp/remover_jobs/{job_id}`, pesos del modelo en `/home/user/app/models`, borrado inmediato tras la descarga y limpieza automática cada 5 minutos de todo lo que tenga más de 15 minutos.
+- **Privacidad**: archivos temporales en `/tmp/remover_jobs/{job_id}`, pesos del modelo en `MODEL_DIR` (`/home/user/app/models` en Docker, `/tmp/removeraudioai_models` en Gradio), borrado inmediato tras la descarga y limpieza automática cada 5 minutos de todo lo que tenga más de 15 minutos.
 
 ## API
 
@@ -54,5 +54,5 @@ Si `NEXT_PUBLIC_API_URL` está vacío, el frontend usa rutas relativas (útil cu
 
 ## Despliegue
 
-- **Hugging Face Spaces**: este mismo repositorio es un Space Docker; la cabecera YAML de arriba define el puerto `7860`. Los pesos del modelo se descargan durante `docker build`, por lo que no hay descargas en tiempo de ejecución.
+- **Hugging Face Spaces**: este mismo repositorio es un Space con **SDK Gradio** (gratis). `app.py` monta las rutas de `web_api.py` en `gradio.Server` y pre-descarga el modelo al arrancar. Si tu cuenta tiene Docker Spaces, cambia la cabecera a `sdk: docker`: el `Dockerfile` pre-descarga el modelo durante `docker build` y sirve `web_api:app` con Uvicorn.
 - **Vercel**: importa el directorio `frontend/` como proyecto Next.js y define `NEXT_PUBLIC_API_URL` con la URL del Space, por ejemplo `https://tu-usuario-removeraudioai.hf.space`.
