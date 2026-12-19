@@ -276,9 +276,16 @@ async def process_job(job_id: str, job_dir: Path, output_format: str) -> None:
                         f" en {trace.tb_frame.f_code.co_filename}:{trace.tb_lineno}"
                     )
                     trace = trace.tb_next
+                parts = []
+                cause: BaseException | None = exc
+                for _ in range(4):
+                    if cause is None:
+                        break
+                    parts.append(f"{type(cause).__name__}: {cause}")
+                    cause = cause.__cause__ or cause.__context__
                 entry.update(
                     status="failed",
-                    message=f"Error: {type(exc).__name__}: {exc}{location}",
+                    message=f"Error: {' | '.join(parts)}{location}",
                     format=output_format,
                 )
             shutil.rmtree(job_dir, ignore_errors=True)
