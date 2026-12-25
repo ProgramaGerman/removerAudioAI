@@ -1,5 +1,5 @@
 ---
-title: removerAudioAI
+title: Remover-Audio-Web
 emoji: 🎧
 colorFrom: green
 colorTo: gray
@@ -8,7 +8,9 @@ app_port: 7860
 pinned: false
 ---
 
-# removerAudioAI
+# Remover-Audio-Web
+
+![Logo de Remover-Audio-Web](frontend/public/logo.svg)
 
 Separador de voces e instrumentales con IA, **gratuito y sin base de datos**. Sube un archivo de audio o vídeo, elige el formato de salida y descarga las dos pistas. Nada se almacena de forma permanente: cada pista se elimina del servidor justo después de descargarla, y los trabajos sin descargar caducan a los 15 minutos.
 
