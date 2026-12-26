@@ -13,6 +13,7 @@ import logging
 import os
 import shutil
 import subprocess
+import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -38,8 +39,44 @@ INPUT_EXTENSIONS = {
     ".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".flv", ".3gp",
 }
 
-JOBS_DIR = Path(os.getenv("JOBS_DIR", "/tmp/remover_jobs"))
-MODEL_DIR = Path(os.getenv("MODEL_DIR", "/home/user/app/models"))
+BASE_DIR = Path(__file__).resolve().parent
+JOBS_DIR = Path(os.getenv("JOBS_DIR", str(BASE_DIR / ".runtime" / "jobs")))
+MODEL_DIR = Path(os.getenv("MODEL_DIR", str(BASE_DIR / ".runtime" / "models")))
+
+# Modelo cargado una sola vez y reutilizado bajo el semáforo: evita recargar
+# los pesos y recrear la sesión ONNX en cada trabajo (ahorro de RAM y tiempo).
+_separator = None
+_separator_lock = threading.Lock()
+
+
+def get_separator():
+    global _separator
+    if _separator is None:
+        with _separator_lock:
+            if _separator is None:
+                from audio_separator.separator import Separator
+
+                JOBS_DIR.mkdir(parents=True, exist_ok=True)
+                MODEL_DIR.mkdir(parents=True, exist_ok=True)
+                separator = Separator(
+                    model_file_dir=str(MODEL_DIR),
+                    output_dir=str(JOBS_DIR),
+                    output_format="WAV",
+                    log_level=logging.INFO,
+                    # segment_size=128 reduce el pico de RAM de ~1,5 GB a ~0,6 GB
+                    # en este equipo (3,7 GB) y acelera la inferencia en CPU.
+                    mdx_params={
+                        "hop_length": 1024,
+                        "segment_size": 128,
+                        "overlap": 0.125,
+                        "batch_size": 1,
+                        "enable_denoise": False,
+                    },
+                )
+                separator.load_model(model_filename=MODEL_NAME)
+                _separator = separator
+                logger.info("Modelo %s cargado en RAM (una sola vez)", MODEL_NAME)
+    return _separator
 
 MEDIA_TYPES = {
     "mp3": "audio/mpeg",
@@ -160,8 +197,13 @@ def resolve_output_files(results, job_dir: Path) -> list[Path]:
         candidate = Path(str(raw))
         options = [candidate]
         if not candidate.is_absolute():
-            options = [job_dir / candidate, Path.cwd() / candidate, candidate]
-        options.append(job_dir / candidate.name)
+            options = [
+                job_dir / candidate,
+                JOBS_DIR / candidate,
+                Path.cwd() / candidate,
+                candidate,
+            ]
+        options.extend([job_dir / candidate.name, JOBS_DIR / candidate.name])
         for option in options:
             if option.is_file() and option not in resolved:
                 resolved.append(option)
@@ -187,15 +229,9 @@ def classify_track(path: Path) -> str | None:
 
 def separate_audio(wav_path: Path, job_dir: Path, output_format: str) -> dict[str, Path]:
     """Separa en instrumental/voz y deja solo los archivos listos para descarga."""
-    from audio_separator.separator import Separator
-
-    separator = Separator(
-        model_file_dir=str(MODEL_DIR),
-        output_dir=str(job_dir),
-        output_format="WAV",
-        log_level=logging.INFO,
-    )
-    separator.load_model(model_filename=MODEL_NAME)
+    separator = get_separator()
+    # Se ejecuta bajo Semaphore(1), así que reapuntar la salida es seguro.
+    separator.output_dir = str(job_dir)
     results = separator.separate(str(wav_path))
     raw_files = resolve_output_files(results, job_dir)
 
@@ -207,6 +243,8 @@ def separate_audio(wav_path: Path, job_dir: Path, output_format: str) -> dict[st
         target = job_dir / f"{kind}.{output_format}"
         ffmpeg_transcode(source, target, output_format)
         tracks[kind] = target
+        if source.resolve() != target.resolve():
+            safe_remove(source)  # liberar el WAV intermedio cuanto antes
 
     # Respaldo por orden si el separador no usó nombres reconocibles.
     if len(tracks) < 2 and len(raw_files) >= 2:
@@ -215,8 +253,9 @@ def separate_audio(wav_path: Path, job_dir: Path, output_format: str) -> dict[st
                 target = job_dir / f"{kind}.{output_format}"
                 ffmpeg_transcode(source, target, output_format)
                 tracks[kind] = target
+                if source.resolve() != target.resolve():
+                    safe_remove(source)
 
-    # El WAV de entrada ya no sirve: se elimina en cuanto se separa.
     track_paths = {path.resolve() for path in tracks.values()}
     for source in raw_files:
         if source.resolve() not in track_paths:
@@ -392,6 +431,10 @@ async def download(
 
     path = Path(track)
     extension = path.suffix.lstrip(".").lower()
+    # Se marca antes de responder para evitar una segunda descarga concurrente
+    # mientras el BackgroundTask todavía no ha eliminado el archivo.
+    entry["tracks"] = {k: v for k, v in tracks.items() if k != track_type}
+    downloaded[f"{job_id}/{track_type}"] = True
     background_tasks.add_task(delete_downloaded_track, job_id, track_type, path)
     return FileResponse(
         path,

@@ -34,21 +34,33 @@ Separador de voces e instrumentales con IA, **gratuito y sin base de datos**. Su
 | `GET` | `/api/v1/status/{job_id}` | `queued`, `processing`, `completed` o `failed`, con `message` y `format`. `404` si expiró. |
 | `GET` | `/api/v1/download/{job_id}/{track_type}` | `track_type` = `instrumental` o `vocals`. Borra el archivo tras enviarlo (`410` si ya se descargó). |
 
-## Desarrollo local
+## Servidor local (modo actual)
 
-Backend:
+En Windows, ejecuta **`iniciar_servidor.bat`**. Abre dos ventanas de `cmd`:
+
+1. **Remover-Audio-Web - API (7860)**: logs en vivo del servidor FastAPI (`uvicorn web_api:app --workers 1`).
+2. **Remover-Audio-Web - Tunel Cloudflare**: expone el puerto 7860 como `https://...trycloudflare.com`.
+
+La primera vez descarga `UVR-MDX-NET-Inst_HQ_3.onnx` (66,8 MB) en `.runtime/models`. Los archivos temporales van en `.runtime/jobs` y se eliminan tras descargar o a los 15 minutos. Ambas carpetas están en `.gitignore`.
+
+Para las dependencias locales (sin Gradio):
 
 ```bash
-pip install -r requirements.txt
-uvicorn web_api:app --host 0.0.0.0 --port 7860
+pip install -r requirements-local.txt
 ```
 
-Frontend:
+### Optimización de memoria
+
+- `OMP_NUM_THREADS=1`, `ORT_INTRA_OP_NUM_THREADS=1`, `ORT_INTER_OP_NUM_THREADS=1`: limita la memoria de ONNX Runtime.
+- `mdx_params` con `segment_size=128` y `overlap=0.125`: reduce el pico de RAM de ~1,5 GB a ~0,65 GB y acelera la inferencia en CPU.
+- `Separator` se carga una sola vez (singleton) y se reutiliza bajo `Semaphore(1)`.
+
+### Frontend local
 
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local   # apunta a tu espacio de Hugging Face
+cp .env.example .env.local   # poner la URL de tu túnel o del backend local
 npm run dev
 ```
 
@@ -56,5 +68,5 @@ Si `NEXT_PUBLIC_API_URL` está vacío, el frontend usa rutas relativas (útil cu
 
 ## Despliegue
 
-- **Hugging Face Spaces**: este mismo repositorio es un Space con **SDK Gradio** (gratis). `app.py` monta las rutas de `web_api.py` en `gradio.Server` y pre-descarga el modelo al arrancar. Si tu cuenta tiene Docker Spaces, cambia la cabecera a `sdk: docker`: el `Dockerfile` pre-descarga el modelo durante `docker build` y sirve `web_api:app` con Uvicorn.
-- **Vercel**: importa el directorio `frontend/` como proyecto Next.js y define `NEXT_PUBLIC_API_URL` con la URL del Space, por ejemplo `https://tu-usuario-removeraudioai.hf.space`.
+- **Vercel**: sirve `frontend/` y define `NEXT_PUBLIC_API_URL` con la URL pública del backend (el `https://...trycloudflare.com` del túnel, o la URL de un Space si se reactiva). Si reinicias el túnel rápido, la URL cambia y hay que actualizar la variable y recompilar.
+- **Hugging Face Spaces (opcional)**: el `README.md` incluye frontmatter para SDK Gradio; `app.py` monta la API en `gradio.Server`, y el `Dockerfile` sigue disponible para cuentas con Docker Spaces.

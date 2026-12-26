@@ -33,6 +33,7 @@ input/*
 # Trabajos temporales en disco
 remover_jobs/
 tmp/
+.runtime/
 
 # Frontend
 frontend/node_modules/

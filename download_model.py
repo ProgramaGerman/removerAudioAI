@@ -13,7 +13,9 @@ import os
 from pathlib import Path
 
 MODEL_NAME = "UVR-MDX-NET-Inst_HQ_3.onnx"
-MODEL_DIR = Path(os.getenv("MODEL_DIR", "/home/user/app/models"))
+MODEL_DIR = Path(
+    os.getenv("MODEL_DIR", str(Path(__file__).resolve().parent / ".runtime" / "models"))
+)
 
 
 def main() -> None:
